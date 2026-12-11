@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../utils/constants/colors.dart';
 import '../../../utils/extensions/context_extensions.dart';
@@ -41,7 +42,9 @@ class LoginScreen extends ConsumerWidget {
                 ),
                 if (authState.hasError)
                   Text(
-                    "Invalid login credentials",
+                    authState.error is AuthException
+                        ? "Invalid email or password"
+                        : "Could not connect. Check your internet and try again.",
                     textAlign: TextAlign.center,
                     style: context.textTheme.bodySmall?.copyWith(color: KColors.expense),
                   ),
@@ -67,7 +70,7 @@ class LoginScreen extends ConsumerWidget {
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: KColors.primary,
-                    foregroundColor: Colors.white,
+                    foregroundColor: KColors.kWhite,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
@@ -76,7 +79,7 @@ class LoginScreen extends ConsumerWidget {
                       : () async {
                           await ref
                               .read(authNotifierProvider.notifier)
-                              .signIn(email: emailCtrl.text.trim(), password: passCtrl.text.trim());
+                              .signIn(email: emailCtrl.text.trim(), password: passCtrl.text);
                           if (ref.read(authNotifierProvider.notifier).isLoggedIn && context.mounted) {
                             context.go('/dashboard');
                           }
@@ -85,7 +88,7 @@ class LoginScreen extends ConsumerWidget {
                       ? const SizedBox(
                           width: 20,
                           height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          child: CircularProgressIndicator(strokeWidth: 2, color: KColors.kWhite),
                         )
                       : const Text("Enter Dashboard"),
                 ),

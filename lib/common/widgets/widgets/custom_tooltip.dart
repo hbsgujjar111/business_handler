@@ -27,7 +27,7 @@ class KTooltipState extends State<KTooltip> {
         top: offset.dy - 40,
         left: offset.dx,
         child: Material(
-          color: Colors.transparent,
+          color: KColors.kTransparent,
           child: GestureDetector(
             onTap: () {
               _overlayEntry?.remove();

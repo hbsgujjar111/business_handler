@@ -39,7 +39,7 @@ class ProductsListScreen extends ConsumerWidget {
           return ListView.separated(
             padding: const EdgeInsets.all(16),
             itemCount: products.length,
-            separatorBuilder: (_, __) => const Divider(height: 1),
+            separatorBuilder: (_, _) => const Divider(height: 1),
             itemBuilder: (context, index) {
               final p = products[index];
               return Container(
@@ -104,7 +104,7 @@ class ProductsListScreen extends ConsumerWidget {
                                     .deleteProduct(businessId: businessId, productId: p.id);
                                 if (ctx.mounted) Navigator.pop(ctx);
                               },
-                              child: const Text("Delete", style: TextStyle(color: Colors.white)),
+                              child: const Text("Delete", style: TextStyle(color: KColors.kWhite)),
                             ),
                           ],
                         ),

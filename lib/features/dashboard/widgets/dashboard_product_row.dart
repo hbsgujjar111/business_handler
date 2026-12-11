@@ -1,20 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../utils/constants/colors.dart';
 import '../../../utils/extensions/context_extensions.dart';
+import '../../../utils/helpers/money_input.dart';
 import '../../products/models/product_model.dart';
-import '../../products/providers/product_provider.dart';
-import '../../products/widgets/add_product_dialog.dart';
 
-class DashboardProductRow extends ConsumerWidget {
+class DashboardProductRow extends StatelessWidget {
   final Product product;
-  final String businessId;
 
-  const DashboardProductRow({super.key, required this.product, required this.businessId});
+  const DashboardProductRow({super.key, required this.product});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
@@ -54,52 +51,21 @@ class DashboardProductRow extends ConsumerWidget {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
-                      "Cost: ${product.costPrice.toStringAsFixed(0)}",
+                      "Cost: ${product.costPrice.toStringAsFixed(0)}${product.otherCost > 0 ? ' + ${product.otherCost.toStringAsFixed(0)}' : ''}",
                       style: context.textTheme.bodySmall?.copyWith(color: KColors.textMuted),
                     ),
                     Text(
                       "Sell: PKR ${product.sellingPrice.toStringAsFixed(0)}",
                       style: context.textTheme.bodySmall?.copyWith(color: KColors.cash, fontWeight: FontWeight.w500),
                     ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                      decoration: BoxDecoration(
-                        color: product.stockQuantity > 3
-                            ? KColors.profit.withValues(alpha: .1)
-                            : KColors.expense.withValues(alpha: .1),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        "${product.stockQuantity} in stock",
-                        style: context.textTheme.bodySmall?.copyWith(
-                          fontSize: 10,
-                          color: product.stockQuantity > 3 ? KColors.profit : KColors.expense,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
+                    Text(
+                      "Profit: ${MoneyInput.format(product.sellingPrice - product.costPrice - product.otherCost)}",
+                      style: context.textTheme.bodySmall?.copyWith(color: KColors.profit, fontWeight: FontWeight.w500),
                     ),
                   ],
                 ),
               ],
             ),
-          ),
-
-          // Actions
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.edit_outlined, size: 18, color: KColors.textSecondary),
-            onPressed: () {
-              showDialog(
-                context: context,
-                builder: (_) => ProductFormDialog(businessId: businessId, productToEdit: product),
-              );
-            },
-          ),
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.delete_outline, size: 18, color: KColors.expense),
-            onPressed: () =>
-                ref.read(productActionsProvider).deleteProduct(businessId: businessId, productId: product.id),
           ),
         ],
       ),

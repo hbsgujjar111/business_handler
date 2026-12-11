@@ -39,7 +39,7 @@ class KFormField<T> extends FormField<T> {
                          decoration: BoxDecoration(
                            border: Border(
                              bottom: BorderSide(
-                               color: hasError ? KColors.error : Colors.transparent,
+                               color: hasError ? KColors.error : KColors.kTransparent,
                                width: hasError ? 1 : 0,
                              ),
                            ),

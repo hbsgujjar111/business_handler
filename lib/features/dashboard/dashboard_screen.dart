@@ -1,17 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 import '../../data/services/local_storage_service.dart';
+import 'package:business_handler/lib/features/dashboard/widgets/profit_split_card.dart';
+import 'package:business_handler/lib/features/products/widgets/sync_products_button.dart';
 import '../../utils/constants/colors.dart';
 import '../../utils/extensions/context_extensions.dart';
 import '../authentication/providers/auth_provider.dart';
 import '../expense/widgets/record_expense_sheet.dart';
+import '../expense/widgets/reimburse_partners_sheet.dart';
 import '../products/providers/product_provider.dart';
-import '../products/widgets/add_product_dialog.dart';
 import '../sales/widgets/record_sale_sheet.dart';
+import '../sales/widgets/settle_supplier_sheet.dart';
 import 'models/business.dart';
+import 'models/stats_period.dart';
 import 'providers/dashboard_provider.dart';
 import 'widgets/dashboard_grid_card.dart';
 import 'widgets/dashboard_product_row.dart';
@@ -43,6 +48,11 @@ class DashboardScreen extends ConsumerWidget {
     final businessesAsync = ref.watch(businessesListProvider);
     final activeBusiness = ref.watch(activeBusinessProvider);
     final state = ref.watch(dashboardFinancialsProvider);
+    final period = ref.watch(selectedPeriodProvider);
+    final custom = ref.watch(customRangeProvider);
+    final customLabel = custom == null
+        ? 'Custom'
+        : '${DateFormat('d MMM').format(custom.start)} - ${DateFormat('d MMM yy').format(custom.end)}';
     final notifier = ref.read(dashboardFinancialsProvider.notifier);
 
     return businessesAsync.when(
@@ -69,7 +79,8 @@ class DashboardScreen extends ConsumerWidget {
             elevation: 0,
             title: DropdownButtonHideUnderline(
               child: DropdownButton<Business>(
-                value: businesses.firstWhere((b) => b.id == activeBusiness.id),
+                // Falls back to the first business if the active one is no longer in the list.
+                value: businesses.firstWhere((b) => b.id == activeBusiness.id, orElse: () => businesses.first),
                 items: businesses.map<DropdownMenuItem<Business>>((Business b) {
                   return DropdownMenuItem<Business>(
                     value: b,
@@ -82,6 +93,11 @@ class DashboardScreen extends ConsumerWidget {
               ),
             ),
             actions: [
+              IconButton(
+                icon: const Icon(Icons.history_rounded),
+                tooltip: 'History',
+                onPressed: () => context.push('/history'),
+              ),
               IconButton(icon: const Icon(Icons.refresh_rounded), onPressed: notifier.refresh),
               IconButton(
                 icon: const Icon(Icons.logout_rounded),
@@ -101,6 +117,24 @@ class DashboardScreen extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: 16,
                   children: [
+                    // --- 0. ERROR / DATA WARNING BANNERS ---
+                    if (state.errorMessage != null)
+                      _Banner(
+                        color: KColors.expense,
+                        icon: Icons.error_outline_rounded,
+                        message: state.errorMessage!,
+                        actionLabel: 'Retry',
+                        onAction: notifier.refresh,
+                      ),
+
+                    // --- 1. BALANCES (always all-time) ---
+                    Text(
+                      "Balances (all time)",
+                      style: context.textTheme.bodySmall?.copyWith(
+                        color: KColors.textSecondary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                     GridView.count(
                       crossAxisCount: context.isMobile ? 2 : 4,
                       crossAxisSpacing: 10,
@@ -116,6 +150,12 @@ class DashboardScreen extends ConsumerWidget {
                           icon: Icons.account_balance_wallet_rounded,
                         ),
                         DashboardGridCard(
+                          title: "After Paying Everyone",
+                          amount: state.netPosition,
+                          color: KColors.primary,
+                          icon: Icons.account_balance_rounded,
+                        ),
+                        DashboardGridCard(
                           title: "Owed for Toys",
                           amount: state.pendingToyCost,
                           color: KColors.debt,
@@ -127,13 +167,89 @@ class DashboardScreen extends ConsumerWidget {
                           color: KColors.reimbursement,
                           icon: Icons.receipt_long_rounded,
                         ),
+                      ],
+                    ),
+
+                    // --- 1b. PERIOD FILTER + PERIOD FIGURES ---
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        for (final p in StatsPeriod.values.where((p) => p != StatsPeriod.custom))
+                          ChoiceChip(
+                            label: Text(p.label),
+                            selected: period == p,
+                            onSelected: (_) {
+                              ref.read(selectedPeriodProvider.notifier).state = p;
+                              notifier.refresh();
+                            },
+                          ),
+                        ChoiceChip(
+                          avatar: const Icon(Icons.date_range, size: 16),
+                          label: Text(customLabel),
+                          selected: period == StatsPeriod.custom,
+                          onSelected: (_) async {
+                            final now = DateTime.now();
+                            final picked = await showDateRangePicker(
+                              context: context,
+                              firstDate: DateTime(2020),
+                              lastDate: DateTime(now.year + 1, 12, 31),
+                              initialDateRange: custom == null
+                                  ? null
+                                  : DateTimeRange(start: custom.start, end: custom.end),
+                            );
+                            if (picked == null) return;
+                            ref.read(customRangeProvider.notifier).state = (start: picked.start, end: picked.end);
+                            ref.read(selectedPeriodProvider.notifier).state = StatsPeriod.custom;
+                            notifier.refresh();
+                          },
+                        ),
+                      ],
+                    ),
+                    GridView.count(
+                      crossAxisCount: context.isMobile ? 2 : 5,
+                      crossAxisSpacing: 10,
+                      mainAxisSpacing: 10,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      mainAxisExtent: 120,
+                      children: [
                         DashboardGridCard(
-                          title: "Retained Profit",
-                          amount: state.reinvestedProfit,
+                          title: "Sales",
+                          amount: state.periodSales,
+                          color: KColors.cash,
+                          icon: Icons.shopping_bag_rounded,
+                        ),
+                        DashboardGridCard(
+                          title: "Toy Cost",
+                          amount: state.periodToyCost,
+                          color: KColors.debt,
+                          icon: Icons.inventory_2_rounded,
+                        ),
+                        DashboardGridCard(
+                          title: "Other Costs",
+                          amount: state.periodOtherCost,
+                          color: KColors.expense,
+                          icon: Icons.local_shipping_outlined,
+                        ),
+                        DashboardGridCard(
+                          title: "Expenses",
+                          amount: state.periodExpenses,
+                          color: KColors.expense,
+                          icon: Icons.remove_circle_outline_rounded,
+                        ),
+                        DashboardGridCard(
+                          title: "Profit",
+                          amount: state.periodProfit,
                           color: KColors.profit,
                           icon: Icons.trending_up_rounded,
                         ),
                       ],
+                    ),
+                    ProfitSplitCard(
+                      businessId: activeBusiness.id,
+                      periodLabel: period == StatsPeriod.custom ? customLabel : period.label,
                     ),
 
                     // --- 2. ACTION BUTTONS ROW ---
@@ -168,22 +284,48 @@ class DashboardScreen extends ConsumerWidget {
                                 _openResponsiveSheet(context, RecordExpenseSheet(businessId: activeBusiness.id)),
                           ),
                         ),
-                        if (state.pendingToyCost > 0)
-                          Expanded(
-                            child: ElevatedButton.icon(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: KColors.debt,
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(vertical: 12),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                              ),
-                              icon: const Icon(Icons.check_circle_outline, size: 18),
-                              label: const Text("Settle Supplier"),
-                              onPressed: notifier.clearToyBills,
-                            ),
-                          ),
                       ],
                     ),
+
+                    // --- 2b. SETTLEMENT BUTTONS (only when something is owed) ---
+                    if (state.pendingToyCost > 0 || state.pendingReimbursements > 0)
+                      Row(
+                        spacing: 8,
+                        children: [
+                          if (state.pendingToyCost > 0)
+                            Expanded(
+                              child: ElevatedButton.icon(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: KColors.debt,
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(vertical: 12),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                ),
+                                icon: const Icon(Icons.check_circle_outline, size: 18),
+                                label: const Text("Settle Supplier"),
+                                onPressed: () =>
+                                    _openResponsiveSheet(context, SettleSupplierSheet(businessId: activeBusiness.id)),
+                              ),
+                            ),
+                          if (state.pendingReimbursements > 0)
+                            Expanded(
+                              child: ElevatedButton.icon(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: KColors.reimbursement,
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(vertical: 12),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                ),
+                                icon: const Icon(Icons.payments_outlined, size: 18),
+                                label: const Text("Reimburse Partners"),
+                                onPressed: () => _openResponsiveSheet(
+                                  context,
+                                  ReimbursePartnersSheet(businessId: activeBusiness.id),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
 
                     // --- 3. INLINE PRODUCT CATALOG SECTION ---
                     Container(
@@ -201,26 +343,23 @@ class DashboardScreen extends ConsumerWidget {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
-                                "Product Catalog",
+                                "Product Catalog${productsAsync.value == null ? '' : ' (${productsAsync.value!.length})'}",
                                 style: context.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                               ),
-                              TextButton.icon(
-                                style: TextButton.styleFrom(foregroundColor: KColors.primary),
-                                icon: const Icon(Icons.add, size: 18),
-                                label: const Text("Add Product"),
-                                onPressed: () => showDialog(
-                                  context: context,
-                                  builder: (_) => ProductFormDialog(businessId: activeBusiness.id),
-                                ),
-                              ),
+                              SyncProductsButton(businessId: activeBusiness.id),
                             ],
                           ),
+                          LastSyncLine(businessId: activeBusiness.id),
                           productsAsync.when(
                             data: (products) {
                               if (products.isEmpty) {
                                 return const Padding(
                                   padding: EdgeInsets.symmetric(vertical: 24),
-                                  child: Center(child: Text("No products in catalog yet. Tap '+ Add Product' above.")),
+                                  child: Center(
+                                    child: Text(
+                                      "No products yet. Add rows in your Google Sheet, then tap Sync Products.",
+                                    ),
+                                  ),
                                 );
                               }
                               return ListView.separated(
@@ -228,14 +367,13 @@ class DashboardScreen extends ConsumerWidget {
                                 physics: const NeverScrollableScrollPhysics(),
                                 itemCount: products.length,
                                 separatorBuilder: (_, _) => const Divider(height: 1, color: KColors.surfaceSubtle),
-                                itemBuilder: (context, index) =>
-                                    DashboardProductRow(product: products[index], businessId: activeBusiness.id),
+                                itemBuilder: (context, index) => DashboardProductRow(product: products[index]),
                               );
                             },
                             loading: () => const Center(
                               child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()),
                             ),
-                            error: (e, _) => Text("Failed to load products: $e"),
+                            error: (e, _) => const Text("Failed to load products. Pull refresh or try again."),
                           ),
                         ],
                       ),
@@ -248,7 +386,51 @@ class DashboardScreen extends ConsumerWidget {
         );
       },
       loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
-      error: (e, _) => Scaffold(body: Center(child: Text("Error: $e"))),
+      error: (e, _) => Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 12,
+              children: [
+                const Text("Could not load your businesses.", textAlign: TextAlign.center),
+                ElevatedButton(onPressed: () => ref.invalidate(businessesListProvider), child: const Text("Retry")),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Banner extends StatelessWidget {
+  final Color color;
+  final IconData icon;
+  final String message;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  const _Banner({required this.color, required this.icon, required this.message, this.actionLabel, this.onAction});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: .1),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: color.withValues(alpha: .4)),
+      ),
+      child: Row(
+        spacing: 10,
+        children: [
+          Icon(icon, size: 20, color: color),
+          Expanded(child: Text(message, style: context.textTheme.bodySmall)),
+          if (actionLabel != null) TextButton(onPressed: onAction, child: Text(actionLabel!)),
+        ],
+      ),
     );
   }
 }

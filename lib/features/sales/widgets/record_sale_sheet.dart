@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../utils/constants/colors.dart';
 import '../../../utils/extensions/context_extensions.dart';
+import '../../../utils/helpers/safe_action.dart';
 import '../../products/models/product_model.dart';
 import '../../products/providers/product_provider.dart';
 import '../providers/sale_form_provider.dart';
@@ -19,6 +21,8 @@ class RecordSaleSheet extends ConsumerWidget {
     final qtyCtrl = ref.watch(saleQtyControllerProvider);
     final sellCtrl = ref.watch(salePriceControllerProvider);
     final costCtrl = ref.watch(saleCostControllerProvider);
+    final otherCtrl = ref.watch(saleOtherCostControllerProvider);
+    final isSaving = ref.watch(isSavingSaleProvider);
     final actions = ref.read(saleActionsProvider);
 
     return ConstrainedBox(
@@ -62,7 +66,7 @@ class RecordSaleSheet extends ConsumerWidget {
                               ? const Icon(Icons.image, size: 16, color: KColors.textMuted)
                               : null,
                         ),
-                        Expanded(child: Text("${p.name} (Stock: ${p.stockQuantity})")),
+                        Expanded(child: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
                       ],
                     ),
                   );
@@ -70,7 +74,7 @@ class RecordSaleSheet extends ConsumerWidget {
                 onChanged: actions.onSelectProduct,
               ),
               loading: () => const LinearProgressIndicator(),
-              error: (_, __) => const Text("Failed to load catalog"),
+              error: (_, _) => const Text("Failed to load catalog"),
             ),
             if (selectedProduct != null && selectedProduct.imageUrl.isNotEmpty)
               Center(
@@ -82,6 +86,7 @@ class RecordSaleSheet extends ConsumerWidget {
             TextField(
               controller: qtyCtrl,
               keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               decoration: const InputDecoration(labelText: "Quantity", filled: true, fillColor: KColors.surfaceSubtle),
               onChanged: actions.recalculateByQuantity,
             ),
@@ -91,7 +96,8 @@ class RecordSaleSheet extends ConsumerWidget {
                 Expanded(
                   child: TextField(
                     controller: sellCtrl,
-                    keyboardType: TextInputType.number,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
                     decoration: const InputDecoration(
                       labelText: "Total Sale (PKR)",
                       filled: true,
@@ -102,9 +108,10 @@ class RecordSaleSheet extends ConsumerWidget {
                 Expanded(
                   child: TextField(
                     controller: costCtrl,
-                    keyboardType: TextInputType.number,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
                     decoration: const InputDecoration(
-                      labelText: "Toy Cost (PKR)",
+                      labelText: "Toy Cost - wholesale (PKR)",
                       filled: true,
                       fillColor: KColors.surfaceSubtle,
                     ),
@@ -112,17 +119,45 @@ class RecordSaleSheet extends ConsumerWidget {
                 ),
               ],
             ),
+            TextField(
+              controller: otherCtrl,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+              decoration: const InputDecoration(
+                labelText: "Other costs - delivery, buffer (PKR)",
+                filled: true,
+                fillColor: KColors.surfaceSubtle,
+              ),
+            ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: KColors.profit,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
-              onPressed: () async {
-                await actions.submitSale(businessId);
-                if (context.mounted) Navigator.pop(context);
-              },
-              child: const Text("Confirm Sale"),
+              onPressed: isSaving
+                  ? null
+                  : () async {
+                      ref.read(isSavingSaleProvider.notifier).state = true;
+                      final ok = await runSafely(
+                        () => actions.submitSale(businessId),
+                        successMessage: 'Sale saved',
+                        failureMessage: 'Could not save the sale.',
+                      );
+                      if (!context.mounted) return;
+                      if (ok) {
+                        Navigator.pop(context);
+                      } else {
+                        ref.read(isSavingSaleProvider.notifier).state = false;
+                      }
+                    },
+              child: isSaving
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    )
+                  : const Text("Confirm Sale"),
             ),
           ],
         ),

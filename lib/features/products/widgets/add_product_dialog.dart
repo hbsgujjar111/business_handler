@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../data/services/image_services.dart';
 import '../../../utils/constants/colors.dart';
 import '../../../utils/extensions/context_extensions.dart';
+import '../../../utils/helpers/money_input.dart';
+import '../../../utils/helpers/safe_action.dart';
+import '../../../utils/helpers/snackbar_helper.dart';
 import '../models/product_model.dart';
 import '../providers/product_provider.dart';
 
@@ -19,16 +23,15 @@ class ProductFormDialog extends ConsumerWidget {
     final skuCtrl = ref.watch(productSkuCtrlProvider);
     final costCtrl = ref.watch(productCostCtrlProvider);
     final sellCtrl = ref.watch(productSellCtrlProvider);
-    final stockCtrl = ref.watch(productStockCtrlProvider);
     final imageUrl = ref.watch(productFormImageProvider);
     final isUploading = ref.watch(isProductUploadingProvider);
+    final isSaving = ref.watch(isProductSavingProvider);
 
     if (productToEdit != null && nameCtrl.text.isEmpty) {
       nameCtrl.text = productToEdit!.name;
       skuCtrl.text = productToEdit!.sku;
-      costCtrl.text = productToEdit!.costPrice.toStringAsFixed(0);
-      sellCtrl.text = productToEdit!.sellingPrice.toStringAsFixed(0);
-      stockCtrl.text = productToEdit!.stockQuantity.toString();
+      costCtrl.text = MoneyInput.format(productToEdit!.costPrice);
+      sellCtrl.text = MoneyInput.format(productToEdit!.sellingPrice);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (productToEdit!.imageUrl.isNotEmpty && imageUrl == null) {
           ref.read(productFormImageProvider.notifier).state = productToEdit!.imageUrl;
@@ -75,17 +78,27 @@ class ProductFormDialog extends ConsumerWidget {
                       if (isUploading) const CircularProgressIndicator(),
                       Positioned.fill(
                         child: Material(
-                          color: Colors.transparent,
+                          color: KColors.kTransparent,
                           child: InkWell(
                             borderRadius: BorderRadius.circular(16),
-                            onTap: isUploading
+                            onTap: (isUploading || isSaving)
                                 ? null
                                 : () async {
                                     ref.read(isProductUploadingProvider.notifier).state = true;
-                                    final uploaded = await ImageUploadService.pickCompressAndUpload(businessId);
-                                    ref.read(isProductUploadingProvider.notifier).state = false;
-                                    if (uploaded != null) {
-                                      ref.read(productFormImageProvider.notifier).state = uploaded;
+                                    try {
+                                      final uploaded = await ImageUploadService.pickCompressAndUpload(businessId);
+                                      if (uploaded != null && context.mounted) {
+                                        ref.read(productFormImageProvider.notifier).state = uploaded;
+                                      }
+                                    } on FormatException catch (e) {
+                                      SnackbarHelper.warningSnackBar(e.message);
+                                    } catch (e) {
+                                      debugPrint('Image upload failed: $e');
+                                      SnackbarHelper.errorSnackBar('Image upload failed. Please try again.');
+                                    } finally {
+                                      if (context.mounted) {
+                                        ref.read(isProductUploadingProvider.notifier).state = false;
+                                      }
                                     }
                                   },
                           ),
@@ -107,31 +120,13 @@ class ProductFormDialog extends ConsumerWidget {
                     fillColor: KColors.surfaceSubtle,
                   ),
                 ),
-                Row(
-                  spacing: 10,
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: skuCtrl,
-                        decoration: const InputDecoration(
-                          labelText: "SKU / Code",
-                          filled: true,
-                          fillColor: KColors.surfaceSubtle,
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child: TextField(
-                        controller: stockCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: "Stock",
-                          filled: true,
-                          fillColor: KColors.surfaceSubtle,
-                        ),
-                      ),
-                    ),
-                  ],
+                TextField(
+                  controller: skuCtrl,
+                  decoration: const InputDecoration(
+                    labelText: "SKU / Code (optional)",
+                    filled: true,
+                    fillColor: KColors.surfaceSubtle,
+                  ),
                 ),
                 Row(
                   spacing: 10,
@@ -139,7 +134,8 @@ class ProductFormDialog extends ConsumerWidget {
                     Expanded(
                       child: TextField(
                         controller: costCtrl,
-                        keyboardType: TextInputType.number,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
                         decoration: const InputDecoration(
                           labelText: "Cost Price (PKR)",
                           filled: true,
@@ -150,7 +146,8 @@ class ProductFormDialog extends ConsumerWidget {
                     Expanded(
                       child: TextField(
                         controller: sellCtrl,
-                        keyboardType: TextInputType.number,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
                         decoration: const InputDecoration(
                           labelText: "Sale Price (PKR)",
                           filled: true,
@@ -164,21 +161,38 @@ class ProductFormDialog extends ConsumerWidget {
                   mainAxisAlignment: MainAxisAlignment.end,
                   spacing: 10,
                   children: [
-                    TextButton(onPressed: () => Navigator.pop(context), child: const Text("Cancel")),
+                    TextButton(onPressed: isSaving ? null : () => Navigator.pop(context), child: const Text("Cancel")),
                     ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: KColors.primary,
-                        foregroundColor: Colors.white,
+                        foregroundColor: KColors.kWhite,
                         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                       ),
-                      onPressed: () async {
-                        if (nameCtrl.text.isEmpty) return;
-                        await ref
-                            .read(productActionsProvider)
-                            .saveProduct(businessId: businessId, editProductId: productToEdit?.id);
-                        if (context.mounted) Navigator.pop(context);
-                      },
-                      child: const Text("Save Toy"),
+                      onPressed: (isSaving || isUploading)
+                          ? null
+                          : () async {
+                              ref.read(isProductSavingProvider.notifier).state = true;
+                              final ok = await runSafely(
+                                () => ref
+                                    .read(productActionsProvider)
+                                    .saveProduct(businessId: businessId, editProductId: productToEdit?.id),
+                                successMessage: productToEdit == null ? 'Toy added' : 'Toy updated',
+                                failureMessage: 'Could not save the toy.',
+                              );
+                              if (!context.mounted) return;
+                              if (ok) {
+                                Navigator.pop(context);
+                              } else {
+                                ref.read(isProductSavingProvider.notifier).state = false;
+                              }
+                            },
+                      child: isSaving
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: KColors.kWhite),
+                            )
+                          : const Text("Save Toy"),
                     ),
                   ],
                 ),

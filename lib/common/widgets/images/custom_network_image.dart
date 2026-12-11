@@ -37,7 +37,7 @@ class KNetworkImage extends StatelessWidget {
             Container(
               width: width,
               height: height,
-              decoration: BoxDecoration(color: Colors.black12, borderRadius: .circular(KSizes.cardRadiusSm)),
+              decoration: BoxDecoration(color: KColors.kBlack, borderRadius: .circular(KSizes.cardRadiusSm)),
               child: Icon(Icons.image_not_supported, size: KSizes.iconXLg, color: KColors.darkGrey),
             );
       },

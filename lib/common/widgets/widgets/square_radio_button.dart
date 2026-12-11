@@ -29,7 +29,7 @@ class KSquareRadio<T> extends StatelessWidget {
         width: size,
         height: size,
         decoration: BoxDecoration(
-          color: isSelected ? KColors.secondary : Colors.transparent,
+          color: isSelected ? KColors.secondary : KColors.kTransparent,
           borderRadius: .circular(KSizes.cardRadiusXs),
           border: .all(color: KColors.secondary, width: 1.5),
         ),

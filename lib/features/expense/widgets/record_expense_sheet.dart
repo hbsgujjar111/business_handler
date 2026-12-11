@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../utils/constants/colors.dart';
 import '../../../utils/extensions/context_extensions.dart';
+import '../../../utils/helpers/safe_action.dart';
 import '../../dashboard/providers/dashboard_provider.dart';
 import '../providers/expense_form_provider.dart';
+import '../utils/payer_option.dart';
 
 class RecordExpenseSheet extends ConsumerWidget {
   final String businessId;
@@ -17,17 +20,11 @@ class RecordExpenseSheet extends ConsumerWidget {
     final amtCtrl = ref.watch(expenseAmountControllerProvider);
     final selectedCategory = ref.watch(selectedExpenseCategoryProvider);
     final selectedPayer = ref.watch(selectedExpensePayerProvider);
+    final isSaving = ref.watch(isSavingExpenseProvider);
     final partners = ref.watch(dashboardFinancialsProvider).partners;
 
-    final categories = [
-      'Capital / Wallet Deposit',
-      'Marketing & Ads',
-      'Courier & Shipping',
-      'Packaging',
-      'Tech & Hosting',
-      'Shop Misc',
-    ];
-    final payers = ['Business Wallet', ...partners];
+    final categories = expenseCategories;
+    final payers = PayerOption.build(partners);
 
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 480),
@@ -57,26 +54,45 @@ class RecordExpenseSheet extends ConsumerWidget {
             ),
             TextField(
               controller: amtCtrl,
-              keyboardType: TextInputType.number,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
               decoration: const InputDecoration(labelText: "Amount (PKR)"),
             ),
             DropdownButtonFormField<String>(
-              initialValue: payers.contains(selectedPayer) ? selectedPayer : 'Business Wallet',
+              initialValue: payers.any((o) => o.key == selectedPayer) ? selectedPayer : PayerOption.wallet.key,
               decoration: const InputDecoration(labelText: "Paid By"),
-              items: payers.map((p) => DropdownMenuItem(value: p, child: Text(p))).toList(),
+              items: payers.map((o) => DropdownMenuItem(value: o.key, child: Text(o.label))).toList(),
               onChanged: (val) => ref.read(selectedExpensePayerProvider.notifier).state = val!,
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: KColors.expense,
-                foregroundColor: Colors.white,
+                foregroundColor: KColors.kWhite,
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
-              onPressed: () async {
-                await ref.read(expenseActionsProvider).submitExpense(businessId);
-                if (context.mounted) Navigator.pop(context);
-              },
-              child: const Text("Save Expense"),
+              onPressed: isSaving
+                  ? null
+                  : () async {
+                      ref.read(isSavingExpenseProvider.notifier).state = true;
+                      final ok = await runSafely(
+                        () => ref.read(expenseActionsProvider).submitExpense(businessId),
+                        successMessage: 'Expense saved',
+                        failureMessage: 'Could not save the expense.',
+                      );
+                      if (!context.mounted) return;
+                      if (ok) {
+                        Navigator.pop(context);
+                      } else {
+                        ref.read(isSavingExpenseProvider.notifier).state = false;
+                      }
+                    },
+              child: isSaving
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: KColors.kWhite),
+                    )
+                  : const Text("Save Expense"),
             ),
           ],
         ),

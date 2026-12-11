@@ -1,3 +1,4 @@
+import 'package:business_handler/utils/constants/colors.dart';
 import 'package:flutter/material.dart';
 
 import '../../common/overlays/custom_alert.dart';
@@ -28,7 +29,7 @@ class OverlayHelper {
       builder: (context) => Navigator(
         onGenerateRoute: (_) => MaterialPageRoute(
           builder: (_) => Material(
-            color: Colors.transparent,
+            color: KColors.kTransparent,
             child: Stack(
               children: [
                 KAlert(

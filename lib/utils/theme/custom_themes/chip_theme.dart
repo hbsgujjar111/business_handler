@@ -12,7 +12,7 @@ class KChipTheme {
 
   /// Light Theme
   static ChipThemeData lightChipTheme = ChipThemeData(
-    disabledColor: Colors.grey.withValues(alpha: 0.4),
+    disabledColor: KColors.darkGrey,
     labelStyle: TextStyle(color: KColors.kBlack, fontFamily: _currentFont),
     selectedColor: KColors.primary,
     padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 12),
@@ -21,7 +21,7 @@ class KChipTheme {
 
   /// Dark Theme
   static ChipThemeData darkChipTheme = ChipThemeData(
-    disabledColor: Colors.grey.withValues(alpha: 0.4),
+    disabledColor: KColors.darkGrey,
     labelStyle: TextStyle(color: KColors.kBlack, fontFamily: _currentFont),
     selectedColor: KColors.primary,
     padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 12),

@@ -4,8 +4,7 @@ import '../../dashboard/utils/financial_calculator.dart';
 /// One choice in a "Paid By" dropdown: the business wallet, a partner, or (when editing
 /// an old expense) a name that is no longer a partner.
 class PayerOption {
-  // ignore: unintended_html_in_doc_comment
-  /// Dropdown value: 'wallet', a partner id, or 'legacy:<name>'.
+  /// Dropdown value: 'wallet', a partner id, or 'legacy:name'.
   final String key;
   final String label;
 

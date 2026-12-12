@@ -35,58 +35,58 @@ class ColumnText extends StatelessWidget {
   Widget build(BuildContext context) {
     return isInverted
         ? Column(
-            spacing: 2.0,
-            crossAxisAlignment: .start,
-            children: [
-              subWidget ??
-                  Text(
-                    title,
-                    maxLines: maxLines,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.textTheme.bodySmall!.copyWith(
-                      color: subTitleColor ?? KColors.primarySwatch.shade700,
-                      fontSize: subTitleFontSize ?? 14.0,
-                      fontWeight: subTitleFontWeight ?? FontWeight.w500,
-                      fontFamily: "Flame",
-                    ),
-                  ),
-              Text(
-                subTitle,
-                textDirection: TextDirection.rtl,
-                style: context.textTheme.labelSmall!.copyWith(
-                  color: titleColor ?? KColors.primarySwatch.shade500,
-                  fontSize: titleFontSize ?? 10.0,
-                  fontWeight: titleFontWeight ?? FontWeight.w500,
-                ),
+      spacing: 2.0,
+      crossAxisAlignment: .start,
+      children: [
+        subWidget ??
+            Text(
+              title,
+              maxLines: maxLines,
+              overflow: TextOverflow.ellipsis,
+              style: context.textTheme.bodySmall!.copyWith(
+                color: subTitleColor ?? KColors.primarySwatch.shade700,
+                fontSize: subTitleFontSize ?? 14.0,
+                fontWeight: subTitleFontWeight ?? FontWeight.w500,
+                fontFamily: "Flame",
               ),
-            ],
-          )
+            ),
+        Text(
+          subTitle,
+          textDirection: TextDirection.rtl,
+          style: context.textTheme.labelSmall!.copyWith(
+            color: titleColor ?? KColors.primarySwatch.shade500,
+            fontSize: titleFontSize ?? 10.0,
+            fontWeight: titleFontWeight ?? FontWeight.w500,
+          ),
+        ),
+      ],
+    )
         : Column(
-            spacing: 2.0,
-            crossAxisAlignment: .start,
-            children: [
-              Text(
-                title,
-                textDirection: TextDirection.rtl,
-                style: context.textTheme.labelSmall!.copyWith(
-                  color: titleColor ?? KColors.primarySwatch.shade700,
-                  fontSize: titleFontSize ?? 10.0,
-                  fontWeight: titleFontWeight ?? FontWeight.w500,
-                ),
+      spacing: 2.0,
+      crossAxisAlignment: .start,
+      children: [
+        Text(
+          title,
+          textDirection: TextDirection.rtl,
+          style: context.textTheme.labelSmall!.copyWith(
+            color: titleColor ?? KColors.primarySwatch.shade700,
+            fontSize: titleFontSize ?? 10.0,
+            fontWeight: titleFontWeight ?? FontWeight.w500,
+          ),
+        ),
+        subWidget ??
+            Text(
+              subTitle,
+              maxLines: maxLines,
+              overflow: TextOverflow.ellipsis,
+              style: context.textTheme.bodySmall!.copyWith(
+                color: subTitleColor ?? KColors.primarySwatch.shade500,
+                fontSize: subTitleFontSize ?? 14.0,
+                fontWeight: subTitleFontWeight ?? FontWeight.w500,
+                fontFamily: "Flame",
               ),
-              subWidget ??
-                  Text(
-                    subTitle,
-                    maxLines: maxLines,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.textTheme.bodySmall!.copyWith(
-                      color: subTitleColor ?? KColors.primarySwatch.shade500,
-                      fontSize: subTitleFontSize ?? 14.0,
-                      fontWeight: subTitleFontWeight ?? FontWeight.w500,
-                      fontFamily: "Flame",
-                    ),
-                  ),
-            ],
-          );
+            ),
+      ],
+    );
   }
 }

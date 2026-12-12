@@ -1,5 +1,5 @@
-import 'package:business_handler/lib/features/products/models/product_sync_result.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:business_handler/features/products/models/product_sync_result.dart';
 
 void main() {
   test('summary lists only non-zero parts', () {

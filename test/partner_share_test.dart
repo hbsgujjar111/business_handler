@@ -1,5 +1,5 @@
-import 'package:business_handler/lib/features/dashboard/models/partner_share.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:business_handler/features/dashboard/models/partner_share.dart';
 
 void main() {
   test('parses numbers and strings', () {
@@ -13,5 +13,10 @@ void main() {
     final s = PartnerShare.fromMap({});
     expect(s.name, '');
     expect(s.amount, 0);
+  });
+
+  test('keeps the member id', () {
+    final s = PartnerShare.fromMap({'member_id': 'abc', 'partner_name': 'Ali'});
+    expect(s.memberId, 'abc');
   });
 }

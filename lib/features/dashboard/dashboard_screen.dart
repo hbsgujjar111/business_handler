@@ -1,18 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 import '../../data/services/local_storage_service.dart';
-import 'package:business_handler/lib/features/dashboard/widgets/profit_split_card.dart';
-import 'package:business_handler/lib/features/products/widgets/sync_products_button.dart';
 import '../../utils/constants/colors.dart';
 import '../../utils/extensions/context_extensions.dart';
 import '../authentication/providers/auth_provider.dart';
 import '../expense/widgets/record_expense_sheet.dart';
 import '../expense/widgets/reimburse_partners_sheet.dart';
 import '../products/providers/product_provider.dart';
+import '../products/widgets/sync_products_button.dart';
 import '../sales/widgets/record_sale_sheet.dart';
 import '../sales/widgets/settle_supplier_sheet.dart';
 import 'models/business.dart';
@@ -20,6 +19,7 @@ import 'models/stats_period.dart';
 import 'providers/dashboard_provider.dart';
 import 'widgets/dashboard_grid_card.dart';
 import 'widgets/dashboard_product_row.dart';
+import 'widgets/profit_split_card.dart';
 
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
@@ -29,7 +29,7 @@ class DashboardScreen extends ConsumerWidget {
       showModalBottomSheet(
         context: context,
         isScrollControlled: true,
-        backgroundColor: Colors.transparent,
+        backgroundColor: KColors.kTransparent,
         builder: (_) => Padding(
           padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
           child: child,
@@ -38,7 +38,7 @@ class DashboardScreen extends ConsumerWidget {
     } else {
       showDialog(
         context: context,
-        builder: (_) => Dialog(backgroundColor: Colors.transparent, child: child),
+        builder: (_) => Dialog(backgroundColor: KColors.kTransparent, child: child),
       );
     }
   }
@@ -260,7 +260,7 @@ class DashboardScreen extends ConsumerWidget {
                           child: ElevatedButton.icon(
                             style: ElevatedButton.styleFrom(
                               backgroundColor: KColors.profit,
-                              foregroundColor: Colors.white,
+                              foregroundColor: KColors.kWhite,
                               padding: const EdgeInsets.symmetric(vertical: 12),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             ),
@@ -274,7 +274,7 @@ class DashboardScreen extends ConsumerWidget {
                           child: ElevatedButton.icon(
                             style: ElevatedButton.styleFrom(
                               backgroundColor: KColors.expense,
-                              foregroundColor: Colors.white,
+                              foregroundColor: KColors.kWhite,
                               padding: const EdgeInsets.symmetric(vertical: 12),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             ),
@@ -297,7 +297,7 @@ class DashboardScreen extends ConsumerWidget {
                               child: ElevatedButton.icon(
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: KColors.debt,
-                                  foregroundColor: Colors.white,
+                                  foregroundColor: KColors.kWhite,
                                   padding: const EdgeInsets.symmetric(vertical: 12),
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                                 ),
@@ -312,7 +312,7 @@ class DashboardScreen extends ConsumerWidget {
                               child: ElevatedButton.icon(
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: KColors.reimbursement,
-                                  foregroundColor: Colors.white,
+                                  foregroundColor: KColors.kWhite,
                                   padding: const EdgeInsets.symmetric(vertical: 12),
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                                 ),

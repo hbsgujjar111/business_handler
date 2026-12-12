@@ -132,7 +132,7 @@ class RecordSaleSheet extends ConsumerWidget {
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: KColors.profit,
-                foregroundColor: Colors.white,
+                foregroundColor: KColors.kWhite,
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
               onPressed: isSaving
@@ -155,7 +155,7 @@ class RecordSaleSheet extends ConsumerWidget {
                   ? const SizedBox(
                       width: 20,
                       height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      child: CircularProgressIndicator(strokeWidth: 2, color: KColors.kWhite),
                     )
                   : const Text("Confirm Sale"),
             ),

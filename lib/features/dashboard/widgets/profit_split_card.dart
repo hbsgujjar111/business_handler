@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-import '../../../../utils/constants/colors.dart';
-import '../../../../utils/extensions/context_extensions.dart';
-import '../../../../utils/helpers/money_input.dart';
+import '../../../utils/constants/colors.dart';
+import '../../../utils/extensions/context_extensions.dart';
+import '../../../utils/helpers/money_input.dart';
 import '../providers/profit_split_provider.dart';
+import 'edit_profit_shares_dialog.dart';
 
 class ProfitSplitCard extends ConsumerWidget {
   final String businessId;
@@ -27,9 +28,24 @@ class ProfitSplitCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 8,
         children: [
-          Text(
-            'Profit split - $periodLabel',
-            style: context.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Profit split - $periodLabel',
+                  style: context.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                ),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: 'Edit shares',
+                icon: const Icon(Icons.tune, size: 18, color: KColors.textSecondary),
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (_) => EditProfitSharesDialog(businessId: businessId, shares: shares),
+                ),
+              ),
+            ],
           ),
           for (final s in shares)
             Row(

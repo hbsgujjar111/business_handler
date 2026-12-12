@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-import '../../../../utils/constants/colors.dart';
-import '../../../../utils/helpers/safe_action.dart';
+import '../../../utils/constants/colors.dart';
+import '../../../utils/helpers/safe_action.dart';
 import '../models/product_sync_result.dart';
 import '../providers/product_sync_provider.dart';
 

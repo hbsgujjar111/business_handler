@@ -53,3 +53,8 @@ build/
 android/key.properties
 *.jks
 *.keystore
+
+# local build config (use: flutter run --dart-define-from-file=env.json)
+env.json
+supabase/.temp/
+supabase/supabase/

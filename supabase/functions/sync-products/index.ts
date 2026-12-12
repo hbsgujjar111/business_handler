@@ -199,6 +199,24 @@ Deno.serve(async (req) => {
     return await fail(500, `Sync stopped part-way (${(e as Error).message}). Run it again.`);
   }
 
+  // ---- 5. remove image files no product uses any more (best effort) ----
+  try {
+    const { data: prods, error: pErr } = await admin.from('products').select('image_url').eq('business_id', businessId);
+    const { data: files, error: fErr } = await admin.storage.from(BUCKET).list(businessId, { limit: 1000 });
+    if (!pErr && !fErr && prods && files) {
+      const used = prods.map((p: { image_url: string | null }) => p.image_url ?? '');
+      const orphans = files
+        .filter((f: { name: string; id: string | null }) => f.id && !f.name.startsWith('.') &&
+          !used.some((u: string) => u.includes(`/${businessId}/${f.name}`)))
+        .slice(0, 200)
+        .map((f: { name: string }) => `${businessId}/${f.name}`);
+      if (orphans.length) {
+        const { error } = await admin.storage.from(BUCKET).remove(orphans);
+        if (!error) notes.push(`Removed ${orphans.length} unused image file(s) from storage.`);
+      }
+    }
+  } catch { /* cleanup must never fail a sync */ }
+
   const result = {
     ok: true,
     inserted: plan.inserts.length,

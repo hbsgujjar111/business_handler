@@ -124,7 +124,7 @@ class KColors {
   });
 
   static const background = Color(0xFFF8FAFC);
-  static const surface = Colors.white;
+  static const surface = KColors.kWhite;
   static const surfaceSubtle = Color(0xFFF1F5F9);
   static const border = Color(0xFFE2E8F0);
 

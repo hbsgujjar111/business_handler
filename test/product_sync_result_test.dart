@@ -23,4 +23,17 @@ void main() {
   test('parses ran_at', () {
     expect(ProductSyncResult.fromMap({'ran_at': '2026-12-09T06:00:00Z'}).ranAt, isNotNull);
   });
+
+  test('merge adds counts, keeps notes once, takes the latest pending count', () {
+    final a = ProductSyncResult.fromMap({
+      'inserted': 20, 'skipped': 1, 'images_pending': 10,
+      'notes': ['Row 5 skipped: x', '10 picture(s) are still waiting and will load on the next sync.'],
+    });
+    final b = ProductSyncResult.fromMap({'updated': 10, 'images_pending': 0, 'notes': ['Image for TOY-0030: too big']});
+    final m = a.merge(b);
+    expect(m.inserted, 20);
+    expect(m.updated, 10);
+    expect(m.imagesPending, 0);
+    expect(m.notes, ['Row 5 skipped: x', 'Image for TOY-0030: too big']);
+  });
 }

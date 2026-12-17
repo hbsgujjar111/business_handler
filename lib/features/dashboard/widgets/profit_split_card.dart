@@ -6,6 +6,7 @@ import '../../../utils/extensions/context_extensions.dart';
 import '../../../utils/helpers/money_input.dart';
 import '../providers/profit_split_provider.dart';
 import 'edit_profit_shares_dialog.dart';
+import 'partner_payouts_dialog.dart';
 
 class ProfitSplitCard extends ConsumerWidget {
   final String businessId;
@@ -34,6 +35,15 @@ class ProfitSplitCard extends ConsumerWidget {
                 child: Text(
                   'Profit split - $periodLabel',
                   style: context.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                ),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: 'Payouts',
+                icon: const Icon(Icons.payments_outlined, size: 18, color: KColors.textSecondary),
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (_) => PartnerPayoutsDialog(businessId: businessId),
                 ),
               ),
               IconButton(

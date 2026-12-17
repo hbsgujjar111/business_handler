@@ -7,6 +7,7 @@ export interface DbProduct {
   name: string;
   cost_price: number | string;
   other_cost?: number | string | null;
+  description?: string | null;
   selling_price: number | string;
   image_url: string | null;
   image_source_url: string | null;
@@ -43,7 +44,7 @@ export function makePlan(existing: DbProduct[], rows: CleanBySku, seen: Set<stri
     matched.add(p.id);
     const imageChanged = (p.image_source_url ?? '') !== r.source;
     const changed = adopted || p.sku !== r.sku || p.name !== r.name ||
-      Number(p.cost_price) !== r.cost_price || Number(p.other_cost ?? 0) !== r.other_cost || Number(p.selling_price) !== r.selling_price || imageChanged;
+      Number(p.cost_price) !== r.cost_price || Number(p.other_cost ?? 0) !== r.other_cost || (p.description ?? '') !== r.description || Number(p.selling_price) !== r.selling_price || imageChanged;
     if (changed) updates.push({ id: p.id, row: r, imageChanged });
   }
   // Only products that were managed by SKU can be removed; never legacy/empty-SKU ones.

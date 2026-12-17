@@ -7,6 +7,7 @@ import '../../../utils/extensions/context_extensions.dart';
 import '../../../utils/helpers/safe_action.dart';
 import '../../products/models/product_model.dart';
 import '../../products/providers/product_provider.dart';
+import '../models/order_status.dart';
 import '../providers/sale_form_provider.dart';
 
 class RecordSaleSheet extends ConsumerWidget {
@@ -22,6 +23,9 @@ class RecordSaleSheet extends ConsumerWidget {
     final sellCtrl = ref.watch(salePriceControllerProvider);
     final costCtrl = ref.watch(saleCostControllerProvider);
     final otherCtrl = ref.watch(saleOtherCostControllerProvider);
+    final nameCtrl = ref.watch(saleCustomerNameControllerProvider);
+    final phoneCtrl = ref.watch(saleCustomerPhoneControllerProvider);
+    final status = ref.watch(saleStatusProvider);
     final isSaving = ref.watch(isSavingSaleProvider);
     final actions = ref.read(saleActionsProvider);
 
@@ -128,6 +132,44 @@ class RecordSaleSheet extends ConsumerWidget {
                 filled: true,
                 fillColor: KColors.surfaceSubtle,
               ),
+            ),
+            Row(
+              spacing: 10,
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: nameCtrl,
+                    maxLength: 80,
+                    decoration: const InputDecoration(
+                      labelText: "Customer (optional)",
+                      counterText: '',
+                      filled: true,
+                      fillColor: KColors.surfaceSubtle,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: TextField(
+                    controller: phoneCtrl,
+                    keyboardType: TextInputType.phone,
+                    maxLength: 25,
+                    decoration: const InputDecoration(
+                      labelText: "Phone (optional)",
+                      counterText: '',
+                      filled: true,
+                      fillColor: KColors.surfaceSubtle,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            DropdownButtonFormField<String>(
+              initialValue: status,
+              decoration: const InputDecoration(labelText: "Order status", filled: true, fillColor: KColors.surfaceSubtle),
+              items: [
+                for (final s in OrderStatus.all) DropdownMenuItem(value: s, child: Text(OrderStatus.label(s))),
+              ],
+              onChanged: (v) => ref.read(saleStatusProvider.notifier).state = v ?? OrderStatus.delivered,
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(

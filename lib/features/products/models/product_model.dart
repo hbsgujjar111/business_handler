@@ -9,6 +9,7 @@ class Product {
 
   /// Extra cost per unit on top of the wholesale price (delivery, buffer). Default 0.
   final double otherCost;
+  final String description;
 
   Product({
     required this.id,
@@ -19,6 +20,7 @@ class Product {
     required this.stockQuantity,
     required this.sku,
     this.otherCost = 0,
+    this.description = '',
   });
 
   factory Product.fromMap(Map<String, dynamic> map) {
@@ -31,6 +33,7 @@ class Product {
       stockQuantity: map['stock_quantity'] ?? 0,
       sku: map['sku'] ?? '',
       otherCost: (map['other_cost'] as num?)?.toDouble() ?? 0,
+      description: (map['description'] as String?) ?? '',
     );
   }
 }

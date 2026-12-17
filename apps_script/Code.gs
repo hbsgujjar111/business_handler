@@ -16,6 +16,7 @@ var NAMES = {
   cost: ['wholesale', 'wholesale cost', 'cost'],
   price: ['final price', 'price'],
   landed: ['landed cost', 'landed'],
+  desc: ['description', 'details'],
   delivery: ['delivery'],
   image: ['image', 'photo', 'picture'],
   sku: ['sku']
@@ -106,31 +107,91 @@ function doGet(e) {
     if (c.landed >= 0) other = Number(r[c.landed]) - wholesale;
     else if (c.delivery >= 0) other = Number(r[c.delivery]);
     if (!isFinite(other) || other < 0) other = 0;
-    return [r[c.sku], r[c.name], r[c.cost], r[c.price], url, key, Math.round(other * 100) / 100];
+    return [r[c.sku], r[c.name], r[c.cost], r[c.price], url, key, Math.round(other * 100) / 100, c.desc >= 0 ? String(r[c.desc]).trim() : ''];
   });
   return out_({ rows: rows });
 }
 
 function dailySync() {
   var p = PropertiesService.getScriptProperties();
-  var res = UrlFetchApp.fetch(p.getProperty('FUNCTION_URL'), {
+  var started = Date.now();
+  var text = '';
+  // Each call loads at most 15 pictures; repeat until none are waiting (max 6 calls / about 4 minutes).
+  for (var i = 0; i < 6; i++) {
+    var res = UrlFetchApp.fetch(p.getProperty('FUNCTION_URL'), {
+      method: 'post',
+      contentType: 'application/json',
+      headers: { 'x-sync-secret': p.getProperty('SYNC_SECRET') },
+      payload: '{}',
+      muteHttpExceptions: true
+    });
+    text = res.getContentText();
+    console.log(res.getResponseCode() + ' ' + text);
+    // A non-200 throws, so Google emails you the failure notice.
+    if (res.getResponseCode() !== 200) throw new Error('Sync failed: ' + text);
+    var pending = 0;
+    try { pending = JSON.parse(text).images_pending || 0; } catch (e) { pending = 0; }
+    if (!pending || Date.now() - started > 240000) break;
+    Utilities.sleep(2000);
+  }
+  return text;
+}
+
+function installTrigger() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    var h = t.getHandlerFunction();
+    if (h === 'dailySync' || h === 'dailyBackup') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('dailySync').timeBased().everyDays(EVERY_DAYS).atHour(HOUR).create();
+  ScriptApp.newTrigger('dailyBackup').timeBased().everyDays(1).atHour(3).create();
+}
+
+// ---------------------------------------------------------------------------------------------
+// Backup: copies sales, expenses, payouts and partners into tabs of this spreadsheet.
+//  - "Backup Sales/Expenses/Payouts/Partners": rewritten every day (never overwritten with an EMPTY
+//    export, so a wiped database cannot erase the last good copy).
+//  - "Snapshot Sales YYYY-MM" etc.: created once per month and never touched again.
+// Needs the export-data Edge Function (same secrets as sync-products).
+// ---------------------------------------------------------------------------------------------
+function dailyBackup() {
+  var p = PropertiesService.getScriptProperties();
+  var url = String(p.getProperty('FUNCTION_URL')).replace('sync-products', 'export-data');
+  var res = UrlFetchApp.fetch(url, {
     method: 'post',
     contentType: 'application/json',
     headers: { 'x-sync-secret': p.getProperty('SYNC_SECRET') },
     payload: '{}',
     muteHttpExceptions: true
   });
-  console.log(res.getResponseCode() + ' ' + res.getContentText());
-  // A non-200 throws, so Google emails you the failure notice.
-  if (res.getResponseCode() !== 200) throw new Error('Sync failed: ' + res.getContentText());
-  return res.getContentText();
+  if (res.getResponseCode() !== 200) throw new Error('Backup failed: ' + res.getContentText());
+  var data = JSON.parse(res.getContentText());
+  var month = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM');
+  var sets = [['Sales', data.sales], ['Expenses', data.expenses], ['Payouts', data.payouts], ['Partners', data.partners]];
+  sets.forEach(function (s) {
+    writeTab_('Backup ' + s[0], s[1], false);
+    writeTab_('Snapshot ' + s[0] + ' ' + month, s[1], true);
+  });
+  console.log('Backup ok: ' + data.sales.length + ' sales, ' + data.expenses.length + ' expenses');
 }
 
-function installTrigger() {
-  ScriptApp.getProjectTriggers().forEach(function (t) {
-    if (t.getHandlerFunction() === 'dailySync') ScriptApp.deleteTrigger(t);
-  });
-  ScriptApp.newTrigger('dailySync').timeBased().everyDays(EVERY_DAYS).atHour(HOUR).create();
+function writeTab_(name, rows, onlyIfMissing) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(name);
+  if (sh && onlyIfMissing) return;
+  if (!rows || rows.length === 0) {
+    if (sh && sh.getLastRow() > 1) return; // keep the last good copy
+    if (onlyIfMissing) return;
+  }
+  if (!sh) sh = ss.insertSheet(name);
+  var keys = [];
+  rows.forEach(function (r) { Object.keys(r).forEach(function (k) { if (keys.indexOf(k) < 0) keys.push(k); }); });
+  if (keys.length === 0) keys = ['(empty)'];
+  var values = [keys].concat(rows.map(function (r) {
+    return keys.map(function (k) { var v = r[k]; return v === null || v === undefined ? '' : v; });
+  }));
+  sh.clearContents();
+  sh.getRange(1, 1, values.length, keys.length).setValues(values);
+  sh.setFrozenRows(1);
 }
 
 /** Menu in the sheet: Products sync > Sync now / Assign SKUs / Refresh all images. */
@@ -139,6 +200,7 @@ function onOpen() {
     .addItem('Assign SKUs now', 'assignSkus')
     .addItem('Sync now', 'syncNowMenu')
     .addItem('Refresh all images', 'refreshImages')
+    .addItem('Backup now', 'dailyBackup')
     .addToUi();
 }
 function assignSkus() { ensureSkus_(sheet_()); SpreadsheetApp.getActive().toast('SKUs assigned'); }

@@ -4,6 +4,7 @@ import '../../../utils/constants/colors.dart';
 import '../../../utils/extensions/context_extensions.dart';
 import '../../../utils/helpers/money_input.dart';
 import '../../products/models/product_model.dart';
+import '../../products/widgets/product_detail_dialog.dart';
 
 class DashboardProductRow extends StatelessWidget {
   final Product product;
@@ -12,7 +13,9 @@ class DashboardProductRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    return InkWell(
+      onTap: () => showDialog<void>(context: context, builder: (_) => ProductDetailDialog(product: product)),
+      child: Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         spacing: 10,
@@ -68,6 +71,7 @@ class DashboardProductRow extends StatelessWidget {
             ),
           ),
         ],
+      ),
       ),
     );
   }

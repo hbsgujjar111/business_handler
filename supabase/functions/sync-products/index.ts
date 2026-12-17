@@ -13,7 +13,9 @@ const CORS = {
 };
 const BUCKET = 'product-images';
 const MAX_IMG = 500 * 1024;
-const MAX_MIRRORS = 15;
+const MAX_MIRRORS = 15; // pictures per run; the app and the daily script repeat the sync until none are left
+const TIME_BUDGET_MS = 90_000; // stop starting new pictures after this, to stay under the function time limit
+const HARD_STOP_MS = 120_000;
 const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
 const reply = (status: number, body: unknown) =>
@@ -48,11 +50,12 @@ function variants(src: string): string[] {
 
 type Mirrored = { url: string } | { err: string };
 
-async function mirror(admin: any, businessId: string, src: string): Promise<Mirrored> {
+async function mirror(admin: any, businessId: string, src: string, startedAt: number): Promise<Mirrored> {
   let err = 'unknown';
   for (const candidate of variants(src)) {
+    if (Date.now() - startedAt > HARD_STOP_MS) return { err: 'time limit reached' };
     try {
-      const res = await fetch(candidate, { signal: AbortSignal.timeout(10000) });
+      const res = await fetch(candidate, { signal: AbortSignal.timeout(8000) });
       if (!res.ok) { err = `download failed (HTTP ${res.status})`; continue; }
       const type = (res.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
       const ext = EXT[type];
@@ -74,6 +77,7 @@ async function mirror(admin: any, businessId: string, src: string): Promise<Mirr
 }
 
 Deno.serve(async (req) => {
+  const startedAt = Date.now();
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return reply(405, { error: 'POST only' });
 
@@ -118,7 +122,7 @@ Deno.serve(async (req) => {
   if (source === 'manual') {
     const { data: last } = await admin.from('product_sync_runs').select('ran_at')
       .eq('business_id', businessId).order('ran_at', { ascending: false }).limit(1);
-    if (last?.length && Date.now() - new Date(last[0].ran_at).getTime() < 20000) {
+    if (last?.length && Date.now() - new Date(last[0].ran_at).getTime() < 4000) {
       return reply(429, { error: 'A sync just ran. Wait a few seconds and try again.' });
     }
   }
@@ -139,13 +143,14 @@ Deno.serve(async (req) => {
   // ---- 2. validate + plan ----
   const parsed = parseRows(raw);
   const { data: existing, error: exErr } = await admin.from('products')
-    .select('id, sku, name, cost_price, other_cost, selling_price, image_url, image_source_url')
+    .select('id, sku, name, cost_price, other_cost, description, selling_price, image_url, image_source_url')
     .eq('business_id', businessId);
   if (exErr) return await fail(500, `Could not read products (${exErr.message}).`);
   const plan = makePlan((existing ?? []) as DbProduct[], parsed.rows, parsed.seen);
 
   // ---- 3. images (only new/changed links, capped per run) ----
   let mirrors = 0;
+  let deferred = 0; // pictures postponed by the per-run limit or time budget
   const notes = [
     ...parsed.skipped.map((s) => `Row ${s.row} skipped: ${s.reason}`),
     ...parsed.warnings,
@@ -156,12 +161,12 @@ Deno.serve(async (req) => {
   const resolveImage = async (r: CleanRow, prevUrl: string, prevSrc: string) => {
     if (r.image === '') return { image_url: '', image_source_url: '' };
     if (r.source === prevSrc) return { image_url: prevUrl, image_source_url: prevSrc };
-    if (mirrors >= MAX_MIRRORS) {
-      notes.push(`Image for ${r.sku} will load on the next sync (limit per run).`);
+    if (mirrors >= MAX_MIRRORS || Date.now() - startedAt > TIME_BUDGET_MS) {
+      deferred++;
       return { image_url: prevUrl, image_source_url: prevSrc };
     }
     mirrors++;
-    const m = await mirror(admin, businessId, r.image);
+    const m = await mirror(admin, businessId, r.image, startedAt);
     if ('err' in m) {
       notes.push(`Image for ${r.sku}: ${m.err}`);
       return { image_url: prevUrl, image_source_url: prevSrc };
@@ -174,7 +179,7 @@ Deno.serve(async (req) => {
     const newRows = [];
     for (const r of plan.inserts) {
       newRows.push({ business_id: businessId, sku: r.sku, name: r.name, cost_price: r.cost_price,
-        other_cost: r.other_cost, selling_price: r.selling_price, ...(await resolveImage(r, '', '')) });
+        other_cost: r.other_cost, description: r.description, selling_price: r.selling_price, ...(await resolveImage(r, '', '')) });
     }
     for (let i = 0; i < newRows.length; i += 200) {
       const { error } = await admin.from('products').insert(newRows.slice(i, i + 200));
@@ -183,7 +188,7 @@ Deno.serve(async (req) => {
     const upRows = [];
     for (const u of plan.updates) {
       upRows.push({ id: u.id, business_id: businessId, sku: u.row.sku, name: u.row.name,
-        cost_price: u.row.cost_price, other_cost: u.row.other_cost, selling_price: u.row.selling_price,
+        cost_price: u.row.cost_price, other_cost: u.row.other_cost, description: u.row.description, selling_price: u.row.selling_price,
         ...(await resolveImage(u.row, oldUrl.get(u.id) ?? '', oldSrc.get(u.id) ?? '')) });
     }
     for (let i = 0; i < upRows.length; i += 200) {
@@ -217,8 +222,11 @@ Deno.serve(async (req) => {
     }
   } catch { /* cleanup must never fail a sync */ }
 
+  if (deferred > 0) notes.push(`${deferred} picture(s) are still waiting and will load on the next sync.`);
+
   const result = {
     ok: true,
+    images_pending: deferred,
     inserted: plan.inserts.length,
     updated: plan.updates.length,
     deleted: plan.deletes.length,
@@ -226,6 +234,6 @@ Deno.serve(async (req) => {
     warnings: notes.length - parsed.skipped.length,
     notes: notes.slice(0, 30),
   };
-  await log({ ...result, notes: undefined, message: notes.slice(0, 30).join('\n').slice(0, 1500) });
+  await log({ ...result, images_pending: undefined, notes: undefined, message: notes.slice(0, 30).join('\n').slice(0, 1500) });
   return reply(200, result);
 });

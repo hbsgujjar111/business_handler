@@ -19,6 +19,8 @@ import 'models/stats_period.dart';
 import 'providers/dashboard_provider.dart';
 import 'widgets/dashboard_grid_card.dart';
 import 'widgets/dashboard_product_row.dart';
+import 'widgets/best_sellers_card.dart';
+import 'widgets/pending_orders_line.dart';
 import 'widgets/profit_split_card.dart';
 
 class DashboardScreen extends ConsumerWidget {
@@ -251,6 +253,12 @@ class DashboardScreen extends ConsumerWidget {
                       businessId: activeBusiness.id,
                       periodLabel: period == StatsPeriod.custom ? customLabel : period.label,
                     ),
+                    BestSellersCard(
+                      businessId: activeBusiness.id,
+                      businessName: activeBusiness.name,
+                      periodLabel: period == StatsPeriod.custom ? customLabel : period.label,
+                    ),
+                    PendingOrdersLine(businessId: activeBusiness.id),
 
                     // --- 2. ACTION BUTTONS ROW ---
                     Row(

@@ -4,6 +4,7 @@ export interface CleanRow {
   name: string;
   cost_price: number; // wholesale
   other_cost: number; // delivery/buffer per unit
+  description: string;
   selling_price: number;
   image: string; // validated https URL to download, or ''
   source: string; // stable identity of the image (cell-image key or the URL); '' = no image
@@ -66,10 +67,11 @@ export function parseRows(raw: unknown[][]): ParseResult {
     if (price === null || price <= 0) { skipped.push({ row, reason: 'price must be a number above 0' }); return; }
     const otherRaw = toNumber(cells[6]);
     const other = otherRaw === null || otherRaw < 0 ? 0 : otherRaw;
+    const description = String(cells[7] ?? '').trim().slice(0, 1000);
     let image = normalizeImage(cells[4]);
     const imgKey = String(cells[5] ?? '').trim().slice(0, 100);
     if (image === null) { warnings.push(`Row ${row}: image link ignored (needs a normal https link)`); image = ''; }
-    rows.push({ sku, name, cost_price: Math.round(cost * 100) / 100, other_cost: Math.round(other * 100) / 100, selling_price: Math.round(price * 100) / 100,
+    rows.push({ sku, name, cost_price: Math.round(cost * 100) / 100, other_cost: Math.round(other * 100) / 100, description, selling_price: Math.round(price * 100) / 100,
       image, source: image && imgKey ? imgKey : image });
   });
   return { rows, skipped, warnings, seen };

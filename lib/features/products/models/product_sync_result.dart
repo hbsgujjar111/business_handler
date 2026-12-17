@@ -8,6 +8,7 @@ class ProductSyncResult {
   final int deleted;
   final int skipped;
   final List<String> notes;
+  final int imagesPending;
 
   const ProductSyncResult({
     this.ranAt,
@@ -18,6 +19,7 @@ class ProductSyncResult {
     this.deleted = 0,
     this.skipped = 0,
     this.notes = const [],
+    this.imagesPending = 0,
   });
 
   factory ProductSyncResult.fromMap(Map<String, dynamic> m) {
@@ -32,11 +34,25 @@ class ProductSyncResult {
       updated: n(m['updated']),
       deleted: n(m['deleted']),
       skipped: n(m['skipped']),
+      imagesPending: (m['images_pending'] as num?)?.toInt() ?? 0,
       notes: rawNotes is List
           ? rawNotes.map((e) => e.toString()).toList()
           : (msg == null || msg.isEmpty ? const [] : msg.split('\n')),
     );
   }
+
+  /// Adds a follow-up run (same sync repeated for waiting pictures) to this one.
+  ProductSyncResult merge(ProductSyncResult next) => ProductSyncResult(
+    ranAt: next.ranAt ?? ranAt,
+    source: source,
+    ok: ok && next.ok,
+    inserted: inserted + next.inserted,
+    updated: updated + next.updated,
+    deleted: deleted + next.deleted,
+    skipped: skipped > next.skipped ? skipped : next.skipped,
+    notes: {...notes.where((n) => !n.contains('still waiting')), ...next.notes}.toList(),
+    imagesPending: next.imagesPending,
+  );
 
   bool get hasChanges => inserted + updated + deleted > 0;
 

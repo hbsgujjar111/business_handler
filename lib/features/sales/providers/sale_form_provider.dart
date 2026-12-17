@@ -6,6 +6,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../utils/helpers/money_input.dart';
 import '../../dashboard/providers/dashboard_provider.dart';
 import '../../products/models/product_model.dart';
+import '../models/order_status.dart';
+import '../providers/pending_orders_provider.dart';
 
 final selectedProductProvider = StateProvider.autoDispose<Product?>((ref) => null);
 
@@ -35,6 +37,27 @@ final saleOtherCostControllerProvider = Provider.autoDispose<TextEditingControll
   ref.onDispose(c.dispose);
   return c;
 });
+
+final saleCustomerNameControllerProvider = Provider.autoDispose<TextEditingController>((ref) {
+  final c = TextEditingController();
+  ref.onDispose(c.dispose);
+  return c;
+});
+
+final saleCustomerPhoneControllerProvider = Provider.autoDispose<TextEditingController>((ref) {
+  final c = TextEditingController();
+  ref.onDispose(c.dispose);
+  return c;
+});
+
+final saleStatusProvider = StateProvider.autoDispose<String>((ref) => OrderStatus.delivered);
+
+/// Allows digits, spaces, + - ( ) and at most 25 characters. Empty is fine.
+String? validatePhone(String v) {
+  final t = v.trim();
+  if (t.length > 25 || !RegExp(r'^[0-9+\-() ]*$').hasMatch(t)) return null;
+  return t;
+}
 
 final saleActionsProvider = Provider((ref) => SaleActions(ref));
 
@@ -80,6 +103,10 @@ class SaleActions {
     if (cost == null || cost < 0) throw const FormatException('Enter the toy cost (0 or more)');
 
     if (other == null || other < 0) throw const FormatException('Other costs must be 0 or more');
+    final name = ref.read(saleCustomerNameControllerProvider).text.trim();
+    if (name.length > 80) throw const FormatException('Customer name is too long (80 characters max)');
+    final phone = validatePhone(ref.read(saleCustomerPhoneControllerProvider).text);
+    if (phone == null) throw const FormatException('Phone can only have digits, + - ( ) and spaces (25 max)');
 
     await Supabase.instance.client.from('sales').insert({
       'business_id': businessId,
@@ -89,8 +116,12 @@ class SaleActions {
       'selling_price': sell,
       'toy_cost': cost,
       'other_cost': other,
+      'customer_name': name,
+      'customer_phone': phone,
+      'order_status': ref.read(saleStatusProvider),
     });
 
+    ref.invalidate(pendingOrdersProvider(businessId));
     await ref.read(dashboardFinancialsProvider.notifier).refresh();
   }
 }

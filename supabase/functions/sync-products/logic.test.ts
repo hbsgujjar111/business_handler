@@ -105,3 +105,13 @@ test('other cost is parsed and compared', () => {
   const p = makePlan([db({ id: '1', other_cost: 0 })], [r.rows[0]], new Set(['a1']));
   assert.equal(p.updates.length, 1);
 });
+
+test('description is parsed (max 1000) and compared', () => {
+  const long = 'x'.repeat(1500);
+  const r = parseRows([['A1', 'Car', 100, 150, '', '', 0, long]]).rows[0];
+  assert.equal(r.description.length, 1000);
+  const same = makePlan([db({ id: '1', description: r.description })], [r], new Set(['a1']));
+  assert.equal(same.updates.length, 0);
+  const diff = makePlan([db({ id: '1', description: 'old' })], [r], new Set(['a1']));
+  assert.equal(diff.updates.length, 1);
+});

@@ -11,6 +11,7 @@ import '../../utils/helpers/safe_action.dart';
 import '../dashboard/providers/dashboard_provider.dart';
 import '../dashboard/utils/financial_calculator.dart';
 import '../expense/models/expense_record.dart';
+import '../sales/models/order_status.dart';
 import '../sales/models/sale_record.dart';
 import 'providers/history_provider.dart';
 import 'widgets/edit_expense_dialog.dart';
@@ -143,6 +144,42 @@ class _SaleTile extends ConsumerWidget {
                   style: context.textTheme.bodySmall?.copyWith(color: KColors.textSecondary),
                 ),
                 Text(_fmtDate(sale.createdAt), style: context.textTheme.bodySmall?.copyWith(color: KColors.textMuted)),
+                if (sale.customerName.isNotEmpty || sale.customerPhone.isNotEmpty)
+                  Text(
+                    [sale.customerName, sale.customerPhone].where((e) => e.isNotEmpty).join('  •  '),
+                    style: context.textTheme.bodySmall?.copyWith(color: KColors.textSecondary),
+                  ),
+                if (sale.orderStatus != OrderStatus.delivered)
+                  Row(
+                    spacing: 8,
+                    children: [
+                      Text(
+                        OrderStatus.label(sale.orderStatus),
+                        style: context.textTheme.bodySmall?.copyWith(
+                          color: sale.orderStatus == OrderStatus.returned ? KColors.expense : KColors.debt,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      if (sale.orderStatus == OrderStatus.pending)
+                        InkWell(
+                          onTap: () => runSafely(
+                            () => ref
+                                .read(historyActionsProvider)
+                                .setSaleStatus(businessId: businessId, id: sale.id, status: OrderStatus.delivered),
+                            successMessage: 'Marked as delivered',
+                            failureMessage: 'Could not update the order.',
+                          ),
+                          child: Text(
+                            'Mark delivered',
+                            style: context.textTheme.bodySmall?.copyWith(
+                              color: KColors.primary,
+                              fontWeight: FontWeight.w600,
+                              decoration: TextDecoration.underline,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 if (!sale.isToyCostPaid)
                   Text(
                     'Supplier not paid',
